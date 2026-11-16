@@ -188,3 +188,19 @@ body {
     min-width: 40px !important;
   }
 }
+
+/* 隐藏 Netlify 注入的 "Powered by Netlify" 浮动徽章 iframe (PC & 手机端通用) */
+#nl-badge-frame,
+iframe#nl-badge-frame,
+iframe[title="Powered by Netlify"],
+iframe[id*="nl-badge"] {
+  display: none !important;
+  visibility: hidden !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+  width: 0 !important;
+  height: 0 !important;
+  position: absolute !important;
+  left: -9999px !important;
+  bottom: -9999px !important;
+}

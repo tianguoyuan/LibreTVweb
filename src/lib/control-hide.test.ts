@@ -21,18 +21,20 @@ describe('控制栏隐藏策略', () => {
 
   describe('isControlsShowing', () => {
     it('当 DOM 包含 art-control-show 或 art-hover 时判定为正在显示', () => {
+      const classSet = new Set<string>(['art-control-show']);
       const mockPlayer = {
-        classList: new Set<string>(['art-control-show']),
+        classList: {
+          contains: (cls: string) => classSet.has(cls),
+        },
       } as unknown as HTMLElement;
-      (mockPlayer.classList as any).contains = (cls: string) => (mockPlayer.classList as Set<string>).has(cls);
 
       expect(isControlsShowing({ template: { $player: mockPlayer } })).toBe(true);
 
-      (mockPlayer.classList as Set<string>).clear();
-      (mockPlayer.classList as Set<string>).add('art-hover');
+      classSet.clear();
+      classSet.add('art-hover');
       expect(isControlsShowing({ template: { $player: mockPlayer } })).toBe(true);
 
-      (mockPlayer.classList as Set<string>).clear();
+      classSet.clear();
       expect(isControlsShowing({ template: { $player: mockPlayer } })).toBe(false);
     });
 

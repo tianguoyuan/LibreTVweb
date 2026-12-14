@@ -23,6 +23,8 @@ import { useAuth } from '@/components/auth';
 import { allLiveSources, useAppStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { SmartImage } from '@/components/smart-image';
+import { CastModal } from '@/components/cast-modal';
+import { Icon } from '@/components/icon';
 
 /**
  * 直播页：左侧播放器 + 频道信息 + 节目单；右侧频道侧栏。
@@ -50,6 +52,8 @@ function LiveContent() {
   const customImageProxy = useAppStore((s) => s.customImageProxy);
   const { verified } = useAuth();
   const [copied, setCopied] = useState(false);
+  const [castOpen, setCastOpen] = useState(false);
+  const liveVideoGetterRef = useRef<(() => HTMLVideoElement | null) | null>(null);
   // 移动端频道抽屉开合
   const [listOpen, setListOpen] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
@@ -231,6 +235,8 @@ function LiveContent() {
                   title={currentChannel?.name || '直播'}
                   onPrevChannel={goPrevChannel}
                   onNextChannel={goNextChannel}
+                  onCast={() => setCastOpen(true)}
+                  onVideoGetter={(getter) => { liveVideoGetterRef.current = getter; }}
                 />
               ) : (
                 <div className="w-full h-full flex flex-col items-center justify-center gap-2 bg-black">
@@ -351,6 +357,14 @@ function LiveContent() {
                   </button>
                   <button
                     className="rounded-md p-2 text-muted hover:text-accent hover:bg-hover transition-colors"
+                    aria-label="投屏"
+                    title="投屏到电视或外部播放器"
+                    onClick={() => setCastOpen(true)}
+                  >
+                    <Icon name="cast" className="w-4 h-4" />
+                  </button>
+                  <button
+                    className="rounded-md p-2 text-muted hover:text-accent hover:bg-hover transition-colors"
                     aria-label="复制播放地址"
                     title="复制播放地址"
                     onClick={async () => {
@@ -463,6 +477,14 @@ function LiveContent() {
           </button>
         )}
       </main>
+
+      <CastModal
+        open={castOpen}
+        onClose={() => setCastOpen(false)}
+        url={currentUrl}
+        title={currentChannel?.name || '直播'}
+        getVideo={() => liveVideoGetterRef.current?.() ?? null}
+      />
     </div>
   );
 }

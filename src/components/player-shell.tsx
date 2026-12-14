@@ -54,6 +54,8 @@ export interface PlayerSkipApi {
   pause(): void;
   /** 当前是否处于暂停状态 */
   isPaused(): boolean;
+  /** 获取底层 <video> 元素（用于浏览器原生 AirPlay / Remote Playback 投屏） */
+  getVideo(): HTMLVideoElement | null;
 }
 
 interface PlayerShellProps {
@@ -99,6 +101,8 @@ interface PlayerShellProps {
   onNextEpisode?: () => void;
   hasPrevEpisode?: boolean;
   hasNextEpisode?: boolean;
+  /** 点击控制条投屏按钮时回调，由父级打开投屏选项弹窗 */
+  onCast?: () => void;
 }
 
 export function PlayerShell({
@@ -125,6 +129,7 @@ export function PlayerShell({
   onNextEpisode,
   hasPrevEpisode,
   hasNextEpisode,
+  onCast,
 }: PlayerShellProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -142,14 +147,14 @@ export function PlayerShell({
     pendingStart, onPendingStart, onPlayerApi, onRecordSegment,
     episodeKey, nextUrl, nextEpisodeKey,
     getRestorePosition, onTimeUpdate, onEnded, onPause, onQuality, onRequestSwitchSource,
-    onPrevEpisode, onNextEpisode, hasPrevEpisode, hasNextEpisode,
+    onPrevEpisode, onNextEpisode, hasPrevEpisode, hasNextEpisode, onCast,
   });
   propsRef.current = {
     url, title, adFilter, autoplayNext, skipMark, autoSkipSegments,
     pendingStart, onPendingStart, onPlayerApi, onRecordSegment,
     episodeKey, nextUrl, nextEpisodeKey,
     getRestorePosition, onTimeUpdate, onEnded, onPause, onQuality, onRequestSwitchSource,
-    onPrevEpisode, onNextEpisode, hasPrevEpisode, hasNextEpisode,
+    onPrevEpisode, onNextEpisode, hasPrevEpisode, hasNextEpisode, onCast,
   };
 
   /** 上报实测画质：多次上报取大值由调用方决定，这里只管把拿到的高度传出去 */
@@ -555,6 +560,19 @@ export function PlayerShell({
             if (propsRef.current.hasNextEpisode) propsRef.current.onNextEpisode?.();
           },
         },
+        {
+          name: 'cast',
+          index: 15,
+          position: 'right',
+          html: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 20h.01"/></svg>',
+          tooltip: '投屏',
+          click: () => {
+            // 原生/网页全屏态下弹窗会被全屏层挡住，先退出全屏再弹出投屏选项
+            if (artRef.current?.fullscreen) artRef.current.fullscreen = false;
+            if (artRef.current?.fullscreenWeb) artRef.current.fullscreenWeb = false;
+            propsRef.current.onCast?.();
+          },
+        },
       ],
       customType: {
         m3u8: (video: HTMLVideoElement, mediaUrl: string) => {
@@ -618,6 +636,7 @@ export function PlayerShell({
         }
       },
       isPaused: () => artRef.current?.video?.paused ?? true,
+      getVideo: () => (artRef.current?.video as HTMLVideoElement | undefined) ?? null,
     });
 
     /**

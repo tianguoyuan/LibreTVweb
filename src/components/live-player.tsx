@@ -54,15 +54,30 @@ interface LivePlayerProps {
   /** 上一台/下一台：传入时注册为播放器控制条按钮（全屏内也可操作） */
   onPrevChannel?: () => void;
   onNextChannel?: () => void;
+  /** 点击控制条投屏按钮时回调，由父级打开投屏选项弹窗 */
+  onCast?: () => void;
+  /** 暴露底层 <video> 元素获取器，供投屏弹窗调用原生 AirPlay / Cast */
+  onVideoGetter?: (getter: (() => HTMLVideoElement | null) | null) => void;
 }
 
-export function LivePlayer({ url, title, onPrevChannel, onNextChannel }: LivePlayerProps) {
+export function LivePlayer({
+  url,
+  title,
+  onPrevChannel,
+  onNextChannel,
+  onCast,
+  onVideoGetter,
+}: LivePlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const artRef = useRef<any>(null);
   const hlsRef = useRef<Hls | null>(null);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const mpegtsRef = useRef<any>(null);
+  const onCastRef = useRef(onCast);
+  onCastRef.current = onCast;
+  const onVideoGetterRef = useRef(onVideoGetter);
+  onVideoGetterRef.current = onVideoGetter;
   const [error, setError] = useState('');
   const [hint, setHint] = useState('');
   const [loading, setLoading] = useState(true);
@@ -298,6 +313,20 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel }: LivePla
         click: () => onNextChannel(),
       });
     }
+    if (onCastRef.current) {
+      controls.push({
+        name: 'cast',
+        position: 'right',
+        index: 15,
+        html: channelBtnSvg('M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 20h.01'),
+        tooltip: '投屏',
+        click: () => {
+          if (artRef.current?.fullscreen) artRef.current.fullscreen = false;
+          if (artRef.current?.fullscreenWeb) artRef.current.fullscreenWeb = false;
+          onCastRef.current?.();
+        },
+      });
+    }
     // 控制栏自动隐藏时长统一为 3 秒（3000ms）
     const touchPointer = prefersTouchPointer();
     Artplayer.CONTROL_HIDE_TIME = touchPointer ? TOUCH_CONTROL_HIDE_MS : ART_DEFAULT_CONTROL_HIDE_MS;
@@ -340,6 +369,7 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel }: LivePla
       },
     });
     artRef.current = art;
+    onVideoGetterRef.current?.(() => (artRef.current?.video as HTMLVideoElement | undefined) ?? null);
     art.on('video:loadedmetadata', () => {
       try {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -504,6 +534,7 @@ export function LivePlayer({ url, title, onPrevChannel, onNextChannel }: LivePla
       cleanupEngines();
       art.destroy();
       artRef.current = null;
+      onVideoGetterRef.current?.(null);
       // CONTROL_HIDE_TIME 是全局 static：恢复库默认值，避免影响后续挂载的其它播放器
       Artplayer.CONTROL_HIDE_TIME = ART_DEFAULT_CONTROL_HIDE_MS;
       destroyed = true;

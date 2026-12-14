@@ -169,7 +169,8 @@ body {
   .art-control-next-episode,
   .art-control-volume,
   .art-control-screenshot,
-  .art-control-pip {
+  .art-control-pip,
+  .art-control-cast {
     display: none !important;
   }
 

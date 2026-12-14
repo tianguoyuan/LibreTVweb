@@ -18,7 +18,7 @@ const PlayerShell = dynamic(() => import('@/components/player-shell').then((m) =
 import { EmptyState, LoadingState, Spinner } from '@/components/states';
 import { SwitchSourceModal } from '@/components/switch-source';
 import { SkipMarkPanel } from '@/components/skip-mark-panel';
-import { CastModal } from '@/components/cast-modal';
+import { triggerNativeCast } from '@/lib/cast';
 import { skipMarkKey, validateSegment, type SkipSegment } from '@/lib/skip-marks';
 import type { PlayerSkipApi } from '@/components/player-shell';
 import { useToast } from '@/components/toast';
@@ -66,9 +66,12 @@ function WatchContent() {
   const [reversed, setReversed] = useState(false);
   const [switchOpen, setSwitchOpen] = useState(false);
   const [skipPanelOpen, setSkipPanelOpen] = useState(false);
-  const [castOpen, setCastOpen] = useState(false);
   // 播放器对外暴露的精确时间读取接口（「记录当前」用），随播放器卸载置空
   const playerApiRef = useRef<PlayerSkipApi | null>(null);
+  const handleCast = useCallback(async () => {
+    const res = await triggerNativeCast(playerApiRef.current?.getVideo() ?? null);
+    toast(res.message, res.ok ? 'success' : 'info');
+  }, [toast]);
   // 播放框：小屏「跳过标记」抽屉要按它的底边算剩余高度，避免压住画面
   const playerFrameRef = useRef<HTMLDivElement | null>(null);
   const [sheetMaxHeight, setSheetMaxHeight] = useState<number | undefined>(undefined);
@@ -340,7 +343,7 @@ function WatchContent() {
                   hasNextEpisode={episodes.length > 0 && currentIndex < episodes.length - 1}
                   onPrevEpisode={() => goEpisode(currentIndex - 1)}
                   onNextEpisode={() => goEpisode(currentIndex + 1)}
-                  onCast={() => setCastOpen(true)}
+                  onCast={() => { void handleCast(); }}
                   onQuality={(height) => {
                     // 播放实测是最权威的画质来源，回写后搜索列表里该「源 + 影片」直接显示
                     if (!sourceKey || !vodId) return;
@@ -397,8 +400,8 @@ function WatchContent() {
               <button
                 className="btn-ghost btn-sm"
                 disabled={!currentUrl}
-                onClick={() => setCastOpen(true)}
-                title="投屏到电视或外部播放器"
+                onClick={() => { void handleCast(); }}
+                title="浏览器原生投屏（AirPlay / Cast）"
               >
                 <Icon name="cast" className="w-3.5 h-3.5" />
                 投屏
@@ -491,14 +494,6 @@ function WatchContent() {
           onClose={() => setSwitchOpen(false)}
         />
       )}
-
-      <CastModal
-        open={castOpen}
-        onClose={() => setCastOpen(false)}
-        url={currentUrl}
-        title={`${videoTitle}${episodes.length > 1 ? ` 第${currentIndex + 1}集` : ''}`}
-        getVideo={() => playerApiRef.current?.getVideo() ?? null}
-      />
     </div>
   );
 }

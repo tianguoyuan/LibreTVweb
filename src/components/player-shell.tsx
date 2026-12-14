@@ -6,6 +6,7 @@ import Hls, { type HlsConfig } from 'hls.js';
 
 import { PlaybackRecovery, describeHlsError } from '@/lib/playback-recovery';
 import { createHlsLoader } from '@/lib/hls-loader';
+import { canPlayNativeHls, isUcOrQuarkBrowser, shouldUseNativeHls } from '@/lib/hls-compat';
 import {
   getVideoPrefetcher,
   getNextEpisodePrefetcher,
@@ -207,7 +208,7 @@ export function PlayerShell({
     const cacheEnabled = cacheSettings.enabled && !!p.episodeKey;
     return {
       debug: false,
-      enableWorker: true,
+      enableWorker: !isUcOrQuarkBrowser(),
       backBufferLength: 90,
       maxBufferLength: cacheEnabled ? 120 : 30,
       maxMaxBufferLength: cacheEnabled ? 600 : 60,
@@ -355,9 +356,8 @@ export function PlayerShell({
     restoreCleanupRef.current?.();
     restoreCleanupRef.current = null;
     hlsRef.current?.destroy();
+    hlsRef.current = null;
     currentMediaUrlRef.current = mediaUrl;
-    const hls = new Hls(buildHlsConfig());
-    hlsRef.current = hls;
 
     let restoreInFlight = false;
     const restoreAndStart = async () => {
@@ -393,9 +393,44 @@ export function PlayerShell({
     const restoreEvents = ['loadedmetadata', 'durationchange', 'canplay'] as const;
     const onRestoreEvent = () => { void restoreAndStart(); };
     restoreEvents.forEach((event) => video.addEventListener(event, onRestoreEvent));
+
+    const useNativeHls = shouldUseNativeHls({
+      hlsSupported: Hls.isSupported(),
+      canPlayNative: canPlayNativeHls(video),
+    });
+
+    if (useNativeHls || !Hls.isSupported()) {
+      // 原生 HLS 直连第三方采集站时必须去掉 crossorigin，否则缺少 CORS 响应头会被浏览器直接拦截
+      video.removeAttribute('crossorigin');
+      const onNativeHealthy = () => {
+        mediaHealthyRef.current = true;
+        recoveryRef.current?.markHealthy();
+      };
+      const onNativeError = () => {
+        if (allowProxyFallback && !mediaUrl.startsWith('/api/proxy')) {
+          showHint('直连失败，改用代理重试...');
+          setupHls(video, `/api/proxy?url=${encodeURIComponent(mediaUrl)}`, false);
+        }
+      };
+      video.addEventListener('loadedmetadata', onNativeHealthy);
+      video.addEventListener('error', onNativeError);
+      restoreCleanupRef.current = () => {
+        restoreEvents.forEach((event) => video.removeEventListener(event, onRestoreEvent));
+        video.removeEventListener('loadedmetadata', onNativeHealthy);
+        video.removeEventListener('error', onNativeError);
+      };
+      video.src = mediaUrl;
+      video.load();
+      video.play().catch(() => {});
+      return;
+    }
+
     restoreCleanupRef.current = () => {
       restoreEvents.forEach((event) => video.removeEventListener(event, onRestoreEvent));
     };
+
+    const hls = new Hls(buildHlsConfig());
+    hlsRef.current = hls;
 
     hls.loadSource(mediaUrl);
     hls.attachMedia(video);
@@ -567,9 +602,6 @@ export function PlayerShell({
           html: '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 20h.01"/></svg>',
           tooltip: '投屏',
           click: () => {
-            // 原生/网页全屏态下弹窗会被全屏层挡住，先退出全屏再弹出投屏选项
-            if (artRef.current?.fullscreen) artRef.current.fullscreen = false;
-            if (artRef.current?.fullscreenWeb) artRef.current.fullscreenWeb = false;
             propsRef.current.onCast?.();
           },
         },

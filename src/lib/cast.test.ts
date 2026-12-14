@@ -1,13 +1,12 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  buildExternalCastPlayers,
   detectNativeCastMode,
   supportsAirPlay,
   supportsRemotePlayback,
   triggerNativeCast,
 } from './cast';
 
-describe('cast 投屏工具', () => {
+describe('cast 原生投屏工具', () => {
   describe('能力检测', () => {
     it('video 为空时返回不支持', () => {
       expect(supportsAirPlay(null)).toBe(false);
@@ -67,7 +66,7 @@ describe('cast 投屏工具', () => {
       } as unknown as HTMLVideoElement;
       const resNotFound = await triggerNativeCast(videoNotFound);
       expect(resNotFound.ok).toBe(false);
-      expect(resNotFound.message).toContain('未发现可用的 Cast 投屏设备');
+      expect(resNotFound.message).toContain('未发现可用的投屏设备');
 
       const notSupportedErr = new Error('unsupported');
       notSupportedErr.name = 'NotSupportedError';
@@ -79,31 +78,10 @@ describe('cast 投屏工具', () => {
       expect(resUnsupported.message).toContain('暂不支持浏览器直投');
     });
 
-    it('无任何原生能力时返回明确降级提示', async () => {
+    it('无任何原生能力时返回提示', async () => {
       const res = await triggerNativeCast({} as HTMLVideoElement);
       expect(res.ok).toBe(false);
       expect(res.mode).toBe('none');
-    });
-  });
-
-  describe('buildExternalCastPlayers', () => {
-    it('非 http/https 地址返回空列表', () => {
-      expect(buildExternalCastPlayers('')).toEqual([]);
-      expect(buildExternalCastPlayers('javascript:alert(1)')).toEqual([]);
-      expect(buildExternalCastPlayers('blob:https://example.com/123')).toEqual([]);
-    });
-
-    it('为合法播放地址生成主流外部播放器链接', () => {
-      const url = 'https://cdn.example.com/live/stream.m3u8?token=abc&v=1';
-      const list = buildExternalCastPlayers(url, '测试影片 第1集');
-      const byId = Object.fromEntries(list.map((item) => [item.id, item]));
-
-      expect(byId.vlc.href).toBe(`vlc://${url}`);
-      expect(byId.potplayer.href).toBe(`potplayer://${url}`);
-      expect(byId.iina.href).toBe(`iina://weblink?url=${encodeURIComponent(url)}`);
-      expect(byId.infuse.href).toBe(`infuse://x-callback-url/play?url=${encodeURIComponent(url)}`);
-      expect(byId.nplayer.href).toBe(`nplayer-${url}`);
-      expect(byId.mxplayer.href).toContain(encodeURIComponent('测试影片 第1集'));
     });
   });
 });

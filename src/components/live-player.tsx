@@ -5,6 +5,7 @@ import Artplayer from 'artplayer';
 import Hls, { type HlsConfig } from 'hls.js';
 import { Spinner } from './states';
 import { prefersTouchPointer } from '@/lib/touch-pointer';
+import { canPlayNativeHls, isUcOrQuarkBrowser, shouldUseNativeHls } from '@/lib/hls-compat';
 import {
   ART_DEFAULT_CONTROL_HIDE_MS,
   DESKTOP_CONTROL_HIDE_MS,
@@ -165,12 +166,22 @@ export function LivePlayer({
 
     /** HLS 直播参数：小缓冲、快速追帧；与点播（大缓冲、进度恢复）刻意区分 */
     const setupHls = (video: HTMLVideoElement, mediaUrl: string, stage: 'direct' | 'proxy') => {
+      if (
+        shouldUseNativeHls({
+          hlsSupported: Hls.isSupported(),
+          canPlayNative: canPlayNativeHls(video),
+        }) ||
+        !Hls.isSupported()
+      ) {
+        setupNative(video, mediaUrl, stage === 'direct', '直播流加载失败，请尝试其他频道');
+        return;
+      }
       cleanupEngines();
       let liveNetRetryCount = 0;
       let mediaRecoverCount = 0;
       const hlsConfig: Partial<HlsConfig> = {
         debug: false,
-        enableWorker: true,
+        enableWorker: !isUcOrQuarkBrowser(),
         liveSyncDurationCount: 3,
         lowLatencyMode: false,
         backBufferLength: 30,
@@ -321,8 +332,6 @@ export function LivePlayer({
         html: channelBtnSvg('M2 16.1A5 5 0 0 1 5.9 20M2 12.05A9 9 0 0 1 9.95 20M2 8V6a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-6M2 20h.01'),
         tooltip: '投屏',
         click: () => {
-          if (artRef.current?.fullscreen) artRef.current.fullscreen = false;
-          if (artRef.current?.fullscreenWeb) artRef.current.fullscreenWeb = false;
           onCastRef.current?.();
         },
       });

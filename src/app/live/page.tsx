@@ -23,8 +23,9 @@ import { useAuth } from '@/components/auth';
 import { allLiveSources, useAppStore } from '@/lib/store';
 import { cn } from '@/lib/utils';
 import { SmartImage } from '@/components/smart-image';
-import { CastModal } from '@/components/cast-modal';
 import { Icon } from '@/components/icon';
+import { useToast } from '@/components/toast';
+import { triggerNativeCast } from '@/lib/cast';
 
 /**
  * 直播页：左侧播放器 + 频道信息 + 节目单；右侧频道侧栏。
@@ -51,9 +52,13 @@ function LiveContent() {
   const imageProxyMode = useAppStore((s) => s.imageProxyMode);
   const customImageProxy = useAppStore((s) => s.customImageProxy);
   const { verified } = useAuth();
+  const { toast } = useToast();
   const [copied, setCopied] = useState(false);
-  const [castOpen, setCastOpen] = useState(false);
   const liveVideoGetterRef = useRef<(() => HTMLVideoElement | null) | null>(null);
+  const handleCast = useCallback(async () => {
+    const res = await triggerNativeCast(liveVideoGetterRef.current?.() ?? null);
+    toast(res.message, res.ok ? 'success' : 'info');
+  }, [toast]);
   // 移动端频道抽屉开合
   const [listOpen, setListOpen] = useState(false);
   const [logoFailed, setLogoFailed] = useState(false);
@@ -235,7 +240,7 @@ function LiveContent() {
                   title={currentChannel?.name || '直播'}
                   onPrevChannel={goPrevChannel}
                   onNextChannel={goNextChannel}
-                  onCast={() => setCastOpen(true)}
+                  onCast={() => { void handleCast(); }}
                   onVideoGetter={(getter) => { liveVideoGetterRef.current = getter; }}
                 />
               ) : (
@@ -358,8 +363,8 @@ function LiveContent() {
                   <button
                     className="rounded-md p-2 text-muted hover:text-accent hover:bg-hover transition-colors"
                     aria-label="投屏"
-                    title="投屏到电视或外部播放器"
-                    onClick={() => setCastOpen(true)}
+                    title="浏览器原生投屏（AirPlay / Cast）"
+                    onClick={() => { void handleCast(); }}
                   >
                     <Icon name="cast" className="w-4 h-4" />
                   </button>
@@ -477,14 +482,6 @@ function LiveContent() {
           </button>
         )}
       </main>
-
-      <CastModal
-        open={castOpen}
-        onClose={() => setCastOpen(false)}
-        url={currentUrl}
-        title={currentChannel?.name || '直播'}
-        getVideo={() => liveVideoGetterRef.current?.() ?? null}
-      />
     </div>
   );
 }
